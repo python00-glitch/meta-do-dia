@@ -1,0 +1,11 @@
+# chaves de assinatura e senhas nunca vão para o repositório
+*.jks
+*.keystore
+*.p12
+.senha
+
+# saídas de build e ferramentas
+android/build/
+android/tools/
+*.aab
+.DS_Store
