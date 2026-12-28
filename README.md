@@ -59,12 +59,16 @@ Você cadastra suas **contas** (aluguel, luz, financiamento, cartão, boleto…)
 <img src="docs/h-funciona.svg" alt="03 · Como funciona" width="100%">
 
 ```
- ┌────────────┐     ┌─────────────────┐     ┌───────────────┐     ┌──────────────────┐
- │  CONTAS    │     │ SALDO DOS BANCOS│     │  DIAS ATÉ O   │     │   META DE HOJE   │
- │  + METAS   │ ──► │ cobre as que    │ ──► │  VENCIMENTO   │ ──► │  soma de tudo,   │
- │ (o que     │     │ vencem antes    │     │ divide o que  │     │  arredondada     │
- │  falta)    │     │                 │     │ ainda falta   │     │  para cima       │
- └────────────┘     └─────────────────┘     └───────────────┘     └──────────────────┘
+  CONTAS + METAS ─────► quanto ainda falta em cada uma
+         │
+         ▼
+  SALDO DOS BANCOS ───► cobre primeiro as que vencem antes
+         │
+         ▼
+  DIAS ATÉ VENCER ────► divide o que sobrou pelos dias
+         │
+         ▼
+  ★ META DE HOJE ★ ───► soma de tudo, arredondada para cima
 ```
 
 **1. A meta diária.** Para a próxima parcela de cada conta e de cada meta com prazo, o app olha quanto ainda falta (descontando o que já está guardado) e divide pelos **dias que restam até o vencimento**. A soma de tudo é a meta do dia. A data de cadastro de cada conta fica registrada, então a meta **não sobe sozinha** de um dia para o outro.
