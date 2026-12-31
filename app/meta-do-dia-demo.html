@@ -469,7 +469,7 @@ const GSUB={forn:'Fornecedor',pecas:'Peças / produtos',estoque:'Estoque',outro:
 const LV=x=>Math.floor(Math.sqrt(x/40))+1;
 function toast(m){const e=$('#tst');e.innerHTML=m;e.classList.add('on');clearTimeout(toast.t);toast.t=setTimeout(()=>e.classList.remove('on'),2800)}
 function gain(k,n){if(S.xpd[k])return;S.xpd[k]=1;const a=LV(S.xp);S.xp+=n;if(LV(S.xp)>a)setTimeout(()=>toast(px('star',14)+' NÍVEL '+LV(S.xp)+'! Novos itens liberados no PERFIL.'),500)}
-function ask(msg,fn,no){$('#dlgm').textContent=msg;$('#dln').hidden=!fn;$('#dly').textContent=fn?'SIM':'OK';ask.f=fn;ask.n=no;$('#dlg').classList.add('on')}
+function ask(msg,fn,no){$('#dlgm').style.whiteSpace='pre-line';$('#dlgm').textContent=msg;$('#dln').hidden=!fn;$('#dly').textContent=fn?'SIM':'OK';ask.f=fn;ask.n=no;$('#dlg').classList.add('on')}
 $('#dly').onclick=()=>{$('#dlg').classList.remove('on');if(ask.f)ask.f()};$('#dln').onclick=()=>{$('#dlg').classList.remove('on');if(ask.n)ask.n()};
 const PAL={k:'#1b1030',w:'#fff',y:'#ffd23f',Y:'#c9951a',o:'#ff9a3d',r:'#e8384f',p:'#ff4fd8',P:'#b02f98',b:'#37a0ff',B:'#1f5fb0',c:'#37e6ff',g:'#62f2a4',G:'#1f9d55',e:'#d5d5e5',h:'#7a7a96',n:'#8d5524'};
 const IC={
@@ -797,6 +797,38 @@ function encDiv(d){if(!vend()||(S.encd[d]&&!S.encd[d].skip))return null;
     if(r.mid){const m=S.metas.find(x=>x.id===r.mid);if(!m)return;m.g+=v;m.ga=(m.ga||0)+v;(m.log=m.log||[]).push({d,v,auto:1});om[m.id]=(om[m.id]||0)+v}
     else{S.dep[r.id]=(S.dep[r.id]||0)+v;oc[r.id]=(oc[r.id]||0)+v}});
   S.encd[d]={L,c:oc,m:om,sob:Math.max(0,Math.round(rem*100)/100)};return S.encd[d]}
+/* ---------- organizar o dinheiro já guardado: completa primeiro o que vence antes ---------- */
+const r2=v=>Math.round(v*100)/100;
+function orgGuard(){const bd=breakdown(today()),o={};S.contas.forEach(c=>{const g=bd.G[c.id];o[c.id]=r2(g?g.m+g.a:0)});S.metas.forEach(m=>{o['m:'+m.id]=r2(m.ga||0)});return o}
+const orgSig=()=>JSON.stringify({res:S.res,dep:S.dep,metas:S.metas,en:S.encd[today()]||null});
+function orgPut(k){const o=JSON.parse(k);S.res=o.res;S.dep=o.dep;S.metas=o.metas;if(o.en)S.encd[today()]=o.en}
+function orgRun(man){
+  const t=today(),bk=orgSig(),a=orgGuard(),N=S.hz|0,lim=N>0?addD(t,N-1):'9999-12-31';
+  let lm=sum(Object.values(S.dep||{}),v=>Math.max(0,v||0));S.dep={};if(man)S.res={};
+  const open=S.metas.filter(m=>m.g<m.alvo&&m.fim&&m.fim>=t);
+  open.forEach(m=>{const v=Math.min(m.ga||0,m.g,sum((m.log||[]).filter(l=>l.auto),l=>l.v));if(!(v>0))return;lm+=v;m.g=r2(m.g-v);m.ga=r2(m.ga-v);m.log=m.log.filter(l=>!l.auto)});
+  const Q=[],RS={};let sR=0;S.contas.forEach(c=>{const v=Math.max(0,S.res[c.id]||0);RS[c.id]=v;sR+=v;
+    occ(c,t,c.rep==='fixo'?addD(t,120):'9999-12-31').filter(o=>!S.pago[o.id]).forEach((o,i)=>{if(i===0||(N>0&&o.d<=lim))Q.push({due:o.d,id:c.id,v:o.v})})});
+  if(S.useLate==1)lateList().forEach(o=>Q.push({due:'0000-'+o.d,id:o.c.id,v:o.v}));
+  open.forEach(m=>Q.push({due:m.fim,m,v:m.alvo-m.g}));
+  let left=Math.max(0,divBal()-sum(S.metas,m=>m.ga||0)-sR);
+  Q.sort((x,y)=>x.due<y.due?-1:x.due>y.due?1:(x.m?1:0)-(y.m?1:0)).forEach(q=>{
+    if(!q.m){const c=Math.min(RS[q.id],q.v);RS[q.id]-=c;left-=Math.min(left,q.v-c);return}
+    const v=Math.floor(Math.min(q.v,left,lm)*100+1e-6)/100;if(!(v>0))return;left-=v;lm-=v;q.m.g=r2(q.m.g+v);q.m.ga=r2((q.m.ga||0)+v);(q.m.log=q.m.log||[]).push({d:t,v,auto:1})});
+  if(S.encd[t]&&!S.encd[t].skip){S.encd[t].c={};S.encd[t].m={}}
+  const b=orgGuard(),nm={};S.contas.forEach(c=>{const x=nextOcc(c);nm[c.id]=[c.nome,x?x.d:'9999']});S.metas.forEach(m=>{nm['m:'+m.id]=[m.nome,m.fim||'9999']});
+  const ch=Object.keys(b).filter(k=>Math.abs(b[k]-(a[k]||0))>.005).sort((x,y)=>nm[x][1]<nm[y][1]?-1:1);
+  if(!ch.length){orgPut(bk);return null}
+  S.orgb={bk,sg:orgSig()};return ch.map(k=>nm[k][0]+': '+brl(a[k]||0)+' → '+brl(b[k]))}
+const orgHas=()=>S.contas.some(c=>S.res[c.id]>0);
+function orgMsg(L,tt){return T(tt)+'\n\n'+L.slice(0,8).join('\n')+(orgHas()?'\n\n'+T('Os valores que você separou à mão ficaram onde estavam.'):'')}
+function orgAuto(){let L=null;if(!S.org29){S.org29=1;try{L=orgRun(0)}catch(e){}save();show()}
+  if(L){ask(orgMsg(L,'Organizei o dinheiro que já estava guardado. Agora ele completa primeiro as contas que vencem antes:'));ask.f=()=>setTimeout(encPrev,400)}else setTimeout(encPrev,900)}
+function orgBtn(){if(!S.contas.length)return '';return '<div class="row" style="margin-top:10px"><button class="go" id="orgb" style="flex:1">'+T('ORGANIZAR DINHEIRO')+'</button>'+(S.orgb&&S.orgb.sg===orgSig()?'<button id="orgu">'+T('DESFAZER')+'</button>':'')+'</div>'}
+document.addEventListener('click',e=>{if(e.target.closest('#orgu')){if(S.orgb){orgPut(S.orgb.bk);delete S.orgb;save();show();toast(T('Organização desfeita.'))}return}
+  if(!e.target.closest('#orgb'))return;
+  ask(T(orgHas()?'Organizar agora? O dinheiro guardado completa primeiro as contas que vencem antes, inclusive os valores que você separou à mão.':'Organizar agora? O dinheiro guardado completa primeiro as contas que vencem antes.'),()=>{const L=orgRun(1);save();show();
+    setTimeout(()=>ask(L?orgMsg(L,'Dinheiro organizado. Agora ele completa primeiro as contas que vencem antes:'):T('O dinheiro já está em ordem.')),60)})});
 function encUndo(d){const r=S.encd[d];if(!r||!r.m)return;Object.keys(r.c||{}).forEach(id=>{S.dep[id]=Math.max(0,(S.dep[id]||0)-r.c[id]);if(!S.dep[id])delete S.dep[id]});
   Object.keys(r.m).forEach(id=>{const m=S.metas.find(x=>x.id===id);if(!m)return;m.g=Math.max(0,m.g-r.m[id]);m.ga=Math.max(0,(m.ga||0)-r.m[id]);m.log=(m.log||[]).filter(l=>!(l.auto&&l.d===d))});delete S.encd[d]}
 function encMsg(r){if(!r)return;const it=Object.keys(r.c||{}).map(id=>{const c=S.contas.find(x=>x.id===id);return c?esc(c.nome)+' '+brl(r.c[id]):''}).concat(Object.keys(r.m||{}).map(id=>{const m=S.metas.find(x=>x.id===id);return m?esc(m.nome)+' '+brl(r.m[id]):''})).filter(Boolean);
@@ -899,7 +931,7 @@ function editConta(c,o){const ch=c.total!==o.total||c.fim!==o.fim||c.rep!==o.rep
 function csaldoHtml(){const t=today(),bd=breakdown(t),mes=allOcc(t,eom(t)).filter(o=>!S.pago[o.id]),tm=sum(mes,o=>o.v);
   return '<label>Saldo que você já tem para as contas</label><div class="stats" style="margin-top:0">'+st('Saldo total (bancos + dinheiro vivo)',brl(bd.bank))+st('Separado por você',brl(bd.sumE))+st('Contas que faltam no mês',brl(tm))+st('Falta juntar no mês',brl(Math.max(0,tm-bd.bank)))+st('Já guardado nas contas',brl(sum(Object.values(bd.G),g=>g.m+g.a)))+st('Meta diária',brl(bd.tot))+(pendHoje()?st('Vendas de hoje (entram ao encerrar)',brl(pendHoje())):'')+(S.metas.some(m=>m.ga>0)?st('Reservado para metas',brl(sum(S.metas,m=>m.ga||0))):'')+'</div>'
    +(bd.over?'<p class="warn" style="font-size:8px;line-height:1.8">'+T('Você separou mais do que tem de saldo. Ajuste os valores separados ou o saldo dos bancos.')+'</p>':'')
-   +'<small style="display:block;color:var(--mute);font-size:8px;margin-top:8px;line-height:1.8">'+T('O app divide o saldo total entre as contas, começando pelas que vencem antes. Para deixar um valor fixo numa conta, toque em SEPARAR no cartão dela. Para mudar o saldo, ajuste os bancos (inclusive Dinheiro vivo) na aba GASTOS.')+'</small>'}
+   +'<small style="display:block;color:var(--mute);font-size:8px;margin-top:8px;line-height:1.8">'+T('O app divide o saldo total entre as contas, começando pelas que vencem antes. Para deixar um valor fixo numa conta, toque em SEPARAR no cartão dela. Para mudar o saldo, ajuste os bancos (inclusive Dinheiro vivo) na aba GASTOS.')+'</small>'+orgBtn()}
 function renderContas(){
   $('#csaldo').innerHTML=csaldoHtml()+(BASIC?'<p class="sub p">'+T('Versão básica: {0} de {1} contas e {2} de {3} meta.',S.contas.length,LIM.contas,S.metas.length,LIM.metas)+'</p>':'');renderCForm();renderMT();$('#cban').hidden=S.tut!==0;renderMetas();
   const t=today();
@@ -2209,6 +2241,15 @@ Semana|Week|Semana|本周|今週|이번 주|Settimana|الأسبوع
 Nenhuma|None|Ninguna|无|なし|없음|Nessuno|لا شيء
 Calendário|Calendar|Calendario|日历|カレンダー|달력|Calendario|التقويم
 Hoje|Today|Hoy|今天|今日|오늘|Oggi|اليوم
+ORGANIZAR DINHEIRO|ORGANIZE MONEY|ORGANIZAR DINERO|整理资金|お金を整理|돈 정리하기|ORGANIZZA IL DENARO|تنظيم المال
+DESFAZER|UNDO|DESHACER|撤销|元に戻す|되돌리기|ANNULLA|تراجع
+Organização desfeita.|Changes undone.|Organización deshecha.|已撤销整理。|整理を元に戻しました。|정리를 되돌렸습니다.|Organizzazione annullata.|تم التراجع عن التنظيم.
+O dinheiro já está em ordem.|Your money is already in order.|El dinero ya está en orden.|资金已经有序。|お金はすでに整理されています。|돈이 이미 정리되어 있습니다.|Il denaro è già in ordine.|المال منظم بالفعل.
+Os valores que você separou à mão ficaram onde estavam.|The amounts you set aside by hand stayed where they were.|Los valores que separaste a mano quedaron donde estaban.|你手动预留的金额保持不变。|手動で取り分けた金額はそのままです。|직접 따로 둔 금액은 그대로입니다.|Gli importi messi da parte a mano sono rimasti dov'erano.|المبالغ التي خصصتها يدويًا بقيت كما هي.
+Organizei o dinheiro que já estava guardado. Agora ele completa primeiro as contas que vencem antes:|I organized the money you had already saved. It now covers the bills due first:|Organicé el dinero que ya estaba guardado. Ahora completa primero las cuentas que vencen antes:|我整理了已存的钱，现在会先填满最早到期的账单：|貯めてあったお金を整理しました。期限が近い請求から順に満たします：|이미 모아 둔 돈을 정리했습니다. 이제 마감이 빠른 청구서부터 채웁니다:|Ho organizzato il denaro già messo da parte. Ora copre prima i conti che scadono prima:|نظّمت المال المدخر. الآن يغطي أولاً الفواتير الأقرب استحقاقًا:
+Dinheiro organizado. Agora ele completa primeiro as contas que vencem antes:|Money organized. It now covers the bills due first:|Dinero organizado. Ahora completa primero las cuentas que vencen antes:|资金已整理，现在会先填满最早到期的账单：|お金を整理しました。期限が近い請求から順に満たします：|돈을 정리했습니다. 이제 마감이 빠른 청구서부터 채웁니다:|Denaro organizzato. Ora copre prima i conti che scadono prima:|تم تنظيم المال. الآن يغطي أولاً الفواتير الأقرب استحقاقًا:
+Organizar agora? O dinheiro guardado completa primeiro as contas que vencem antes.|Organize now? Saved money covers the bills due first.|¿Organizar ahora? El dinero guardado completa primero las cuentas que vencen antes.|现在整理吗？已存的钱会先填满最早到期的账单。|今すぐ整理しますか？貯めたお金は期限が近い請求から満たします。|지금 정리할까요? 모아 둔 돈은 마감이 빠른 청구서부터 채웁니다.|Organizzare ora? Il denaro messo da parte copre prima i conti che scadono prima.|هل تريد التنظيم الآن؟ المال المدخر يغطي أولاً الفواتير الأقرب استحقاقًا.
+Organizar agora? O dinheiro guardado completa primeiro as contas que vencem antes, inclusive os valores que você separou à mão.|Organize now? Saved money covers the bills due first, including amounts you set aside by hand.|¿Organizar ahora? El dinero guardado completa primero las cuentas que vencen antes, incluso los valores que separaste a mano.|现在整理吗？已存的钱会先填满最早到期的账单，包括你手动预留的金额。|今すぐ整理しますか？手動で取り分けた金額も含め、期限が近い請求から満たします。|지금 정리할까요? 직접 따로 둔 금액을 포함해 마감이 빠른 청구서부터 채웁니다.|Organizzare ora? Il denaro copre prima i conti che scadono prima, compresi gli importi messi da parte a mano.|هل تريد التنظيم الآن؟ المال المدخر يغطي أولاً الفواتير الأقرب استحقاقًا، بما في ذلك المبالغ التي خصصتها يدويًا.
 `;
 TR2.split('\n').forEach(l=>{const f=l.split('|');if(f.length===8)LNG.forEach((g,i)=>{if(i)I18N[g][f[0]]=f[i]})});
 let LG='pt',trT=0;
@@ -2414,7 +2455,7 @@ function celebrate(){
 }
 
 fillCur();{const nl=(navigator.language||'pt').slice(0,2);setLang(S.lang||(LNG.includes(nl)?nl:'pt'),true);$('#lang').value=LG}
-boot();mSet();if(!S.onb){obInit('new',0);renderOnb();}else setTimeout(encPrev,1800);
+boot();mSet();if(!S.onb){obInit('new',0);renderOnb();}else setTimeout(orgAuto,900);
 </script>
 </body>
 </html>

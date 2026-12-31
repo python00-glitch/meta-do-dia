@@ -11,7 +11,7 @@ set -e
 cd "$(dirname "$0")"
 : "${KS:?Informe a chave: KS=arquivo.jks}"; : "${KP:?Informe a senha: KP=...}"; : "${AL:?Informe o alias: AL=...}"
 AJ=${AJ:-tools/android-34.jar}; BT=${BT:-tools/bundletool.jar}
-VC=${VC:-19}; VN=${VN:-2.8}; OUT=${OUT:-build}; V=${VARIANTE:-completo}
+VC=${VC:-20}; VN=${VN:-2.9}; OUT=${OUT:-build}; V=${VARIANTE:-completo}
 case $V in
   completo) MAN=AndroidManifest.xml; HTML=../app/meta-do-dia.html;;
   basico)   MAN=variantes/basico/AndroidManifest.xml; HTML=../app/meta-do-dia-basico.html;;

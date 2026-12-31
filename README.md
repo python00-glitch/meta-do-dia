@@ -12,7 +12,7 @@
 
 <br><br>
 
-![versão](https://img.shields.io/badge/versão-2.8-f5c518?style=for-the-badge&labelColor=2b1146)
+![versão](https://img.shields.io/badge/versão-2.9-f5c518?style=for-the-badge&labelColor=2b1146)
 ![android](https://img.shields.io/badge/Android-7.0%2B-22c55e?style=for-the-badge&logo=android&logoColor=white&labelColor=2b1146)
 ![offline](https://img.shields.io/badge/100%25-offline-3b82f6?style=for-the-badge&labelColor=2b1146)
 ![idiomas](https://img.shields.io/badge/idiomas-8-ec4899?style=for-the-badge&labelColor=2b1146)
@@ -80,6 +80,7 @@ Você cadastra suas **contas** (aluguel, luz, financiamento, cartão, boleto…)
 **4. Encerrar o dia.** Ao tocar em **ENCERRAR META DO DIA**, o dinheiro do dia é depositado em cada conta e meta:
 - O dinheiro vai **primeiro para as contas em atraso** e depois para **as que vencem antes**, completando uma de cada vez antes de passar para a próxima.
 - Assim as contas mais próximas ficam prontas mais rápido, e a meta dos dias seguintes fica igual ou menor.
+- **Organizar dinheiro** (novo na 2.9): quem vem de uma versão antiga tem o dinheiro já guardado reorganizado nessa mesma ordem ao abrir o app, com um aviso do antes e depois. O botão também fica em **CONTAS/METAS**, com opção de desfazer.
 
 **5. Pagar a conta.** Na hora de pagar, o app pergunta de qual banco saiu. Se você pagar menos, o restante fica pendente. Se pagar mais, a diferença é abatida da próxima parcela.
 
@@ -136,9 +137,9 @@ Você cadastra suas **contas** (aluguel, luz, financiamento, cartão, boleto…)
 
 | Versão | Para quem | Limites |
 |---|---|---|
-| **Meta do Dia (Completo)** v2.8 | Uso sem limites | Nenhum |
-| **Meta do Dia Básico** v1.8 | Porta de entrada | 5 contas, 1 meta, 2 bancos |
-| **Meta do Dia Demo** v2.8 | Conhecer o app | Cada uso dura 25 minutos |
+| **Meta do Dia (Completo)** v2.9 | Uso sem limites | Nenhum |
+| **Meta do Dia Básico** v1.9 | Porta de entrada | 5 contas, 1 meta, 2 bancos |
+| **Meta do Dia Demo** v2.9 | Conhecer o app | Cada uso dura 25 minutos |
 
 <br>
 
@@ -153,13 +154,13 @@ O app é **gratuito** e distribuído pelo site oficial, fora da Google Play.
 4. Faça o cadastro rápido: perfil, bancos, contas e metas. No fim, um tutorial mostra cada parte do app.
 
 > [!IMPORTANT]
-> **Já tem uma versão anterior?** Instale a 2.8 por cima, **sem desinstalar**. Ela foi assinada com a chave antiga autorizando a chave oficial da RicStudios. Por segurança, gere antes um backup em **Perfil → Backup dos dados**.
+> **Já tem uma versão anterior?** Instale a 2.9 por cima, **sem desinstalar**. Ela foi assinada com a chave antiga autorizando a chave oficial da RicStudios. Por segurança, gere antes um backup em **Perfil → Backup dos dados**.
 
 <details>
 <summary><b>Conferir a assinatura do APK (opcional)</b></summary>
 
 ```bash
-apksigner verify --print-certs Meta-do-Dia-v2.8.apk
+apksigner verify --print-certs Meta-do-Dia-v2.9.apk
 # SHA-256 do certificado oficial:
 # 83:59:B8:DD:B0:6B:91:A3:D9:12:59:BA:45:A5:0B:4C:EF:42:BF:BA:D5:DF:9D:D1:70:56:AE:CE:B3:48:44:0B
 ```
@@ -220,9 +221,9 @@ sudo apt install openjdk-17-jdk-headless aapt2 apksigner zipalign dalvik-exchang
 # coloque em android/tools/: android-34.jar (android.jar da API 34) e bundletool.jar
 
 cd android
-KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=19 VN=2.8 bash build.sh                 # completo
-KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=8  VN=1.8 VARIANTE=basico bash build.sh  # básico
-KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=19 VN=2.8 VARIANTE=demo bash build.sh    # demo
+KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=20 VN=2.9 bash build.sh                 # completo
+KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=9  VN=1.9 VARIANTE=basico bash build.sh  # básico
+KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=20 VN=2.9 VARIANTE=demo bash build.sh    # demo
 ```
 
 A saída fica em `android/build/`. A chave de assinatura **nunca** vai para o repositório (veja o `.gitignore`).
