@@ -12,7 +12,7 @@
 
 <br><br>
 
-![versão](https://img.shields.io/badge/versão-2.5-f5c518?style=for-the-badge&labelColor=2b1146)
+![versão](https://img.shields.io/badge/versão-2.6-f5c518?style=for-the-badge&labelColor=2b1146)
 ![android](https://img.shields.io/badge/Android-7.0%2B-22c55e?style=for-the-badge&logo=android&logoColor=white&labelColor=2b1146)
 ![offline](https://img.shields.io/badge/100%25-offline-3b82f6?style=for-the-badge&labelColor=2b1146)
 ![idiomas](https://img.shields.io/badge/idiomas-8-ec4899?style=for-the-badge&labelColor=2b1146)
@@ -78,8 +78,8 @@ Você cadastra suas **contas** (aluguel, luz, financiamento, cartão, boleto…)
 **3. Vendas e ganhos.** Cada venda, salário, comissão ou renda extra entra em um banco. O app mostra o saldo antes e depois (*"Nubank: tinha R$ 905 → agora R$ 950"*). Na **venda casada**, o custo da peça é descontado e o lucro aparece separado.
 
 **4. Encerrar o dia.** Ao tocar em **ENCERRAR META DO DIA**, o dinheiro do dia é depositado em cada conta e meta:
-- **Bateu a meta?** Cada uma recebe a sua parte, e o que sobrou é redistribuído proporcionalmente entre todas.
-- **Ficou abaixo?** O dinheiro vai primeiro para as contas com vencimento mais próximo.
+- O dinheiro vai **primeiro para as contas em atraso** e depois para **as que vencem antes**, completando uma de cada vez antes de passar para a próxima.
+- Assim as contas mais próximas ficam prontas mais rápido, e a meta dos dias seguintes fica igual ou menor.
 
 **5. Pagar a conta.** Na hora de pagar, o app pergunta de qual banco saiu. Se você pagar menos, o restante fica pendente. Se pagar mais, a diferença é abatida da próxima parcela.
 
@@ -135,9 +135,9 @@ Você cadastra suas **contas** (aluguel, luz, financiamento, cartão, boleto…)
 
 | Versão | Para quem | Limites |
 |---|---|---|
-| **Meta do Dia (Completo)** v2.5 | Uso sem limites | Nenhum |
-| **Meta do Dia Básico** v1.5 | Porta de entrada | 5 contas, 1 meta, 2 bancos |
-| **Meta do Dia Demo** v2.5 | Conhecer o app | Cada uso dura 25 minutos |
+| **Meta do Dia (Completo)** v2.6 | Uso sem limites | Nenhum |
+| **Meta do Dia Básico** v1.6 | Porta de entrada | 5 contas, 1 meta, 2 bancos |
+| **Meta do Dia Demo** v2.6 | Conhecer o app | Cada uso dura 25 minutos |
 
 <br>
 
@@ -159,7 +159,7 @@ O app é **gratuito** e distribuído pelo site oficial, fora da Google Play.
 <summary><b>Conferir a assinatura do APK (opcional)</b></summary>
 
 ```bash
-apksigner verify --print-certs Meta-do-Dia-v2.5.apk
+apksigner verify --print-certs Meta-do-Dia-v2.6.apk
 # SHA-256 do certificado oficial:
 # 83:59:B8:DD:B0:6B:91:A3:D9:12:59:BA:45:A5:0B:4C:EF:42:BF:BA:D5:DF:9D:D1:70:56:AE:CE:B3:48:44:0B
 ```
