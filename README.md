@@ -12,7 +12,7 @@
 
 <br><br>
 
-![versão](https://img.shields.io/badge/versão-2.9-f5c518?style=for-the-badge&labelColor=2b1146)
+![versão](https://img.shields.io/badge/versão-2.9.1-f5c518?style=for-the-badge&labelColor=2b1146)
 ![android](https://img.shields.io/badge/Android-7.0%2B-22c55e?style=for-the-badge&logo=android&logoColor=white&labelColor=2b1146)
 ![offline](https://img.shields.io/badge/100%25-offline-3b82f6?style=for-the-badge&labelColor=2b1146)
 ![idiomas](https://img.shields.io/badge/idiomas-8-ec4899?style=for-the-badge&labelColor=2b1146)
@@ -71,7 +71,7 @@ Você cadastra suas **contas** (aluguel, luz, financiamento, cartão, boleto…)
   ★ META DE HOJE ★ ───► soma de tudo, arredondada para cima
 ```
 
-**1. A meta diária.** Para a próxima parcela de cada conta e de cada meta com prazo, o app olha quanto ainda falta (descontando o que já está guardado) e divide pelos **dias que restam até o vencimento**. A soma de tudo é a meta do dia. A data de cadastro de cada conta fica registrada, então a meta **não sobe sozinha** de um dia para o outro.
+**1. A meta diária.** Para a próxima parcela de cada conta e de cada meta com prazo, o app olha quanto ainda falta (descontando o que já está guardado) e divide pelos **dias que restam até o vencimento**. A soma de tudo é a meta do dia. A data de cadastro de cada conta fica registrada, então a meta **não sobe sozinha** de um dia para o outro. Vendas, ganhos e gastos do dia só mexem na meta **ao encerrar o dia**.
 
 **2. O dinheiro que você já tem.** O saldo de todos os bancos (inclusive o *Dinheiro vivo*) é distribuído automaticamente, cobrindo primeiro as contas que vencem antes. Você também pode **separar à mão** um valor para uma conta específica.
 
@@ -137,9 +137,9 @@ Você cadastra suas **contas** (aluguel, luz, financiamento, cartão, boleto…)
 
 | Versão | Para quem | Limites |
 |---|---|---|
-| **Meta do Dia (Completo)** v2.9 | Uso sem limites | Nenhum |
-| **Meta do Dia Básico** v1.9 | Porta de entrada | 5 contas, 1 meta, 2 bancos |
-| **Meta do Dia Demo** v2.9 | Conhecer o app | Cada uso dura 25 minutos |
+| **Meta do Dia (Completo)** v2.9.1 | Uso sem limites | Nenhum |
+| **Meta do Dia Básico** v1.9.1 | Porta de entrada | 5 contas, 1 meta, 2 bancos |
+| **Meta do Dia Demo** v2.9.1 | Conhecer o app | Cada uso dura 25 minutos |
 
 <br>
 
@@ -154,13 +154,13 @@ O app é **gratuito** e distribuído pelo site oficial, fora da Google Play.
 4. Faça o cadastro rápido: perfil, bancos, contas e metas. No fim, um tutorial mostra cada parte do app.
 
 > [!IMPORTANT]
-> **Já tem uma versão anterior?** Instale a 2.9 por cima, **sem desinstalar**. Ela foi assinada com a chave antiga autorizando a chave oficial da RicStudios. Por segurança, gere antes um backup em **Perfil → Backup dos dados**.
+> **Já tem uma versão anterior?** Instale a 2.9.1 por cima, **sem desinstalar**. Ela foi assinada com a chave antiga autorizando a chave oficial da RicStudios. Por segurança, gere antes um backup em **Perfil → Backup dos dados**.
 
 <details>
 <summary><b>Conferir a assinatura do APK (opcional)</b></summary>
 
 ```bash
-apksigner verify --print-certs Meta-do-Dia-v2.9.apk
+apksigner verify --print-certs Meta-do-Dia-v2.9.1.apk
 # SHA-256 do certificado oficial:
 # 83:59:B8:DD:B0:6B:91:A3:D9:12:59:BA:45:A5:0B:4C:EF:42:BF:BA:D5:DF:9D:D1:70:56:AE:CE:B3:48:44:0B
 ```
@@ -221,9 +221,9 @@ sudo apt install openjdk-17-jdk-headless aapt2 apksigner zipalign dalvik-exchang
 # coloque em android/tools/: android-34.jar (android.jar da API 34) e bundletool.jar
 
 cd android
-KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=20 VN=2.9 bash build.sh                 # completo
-KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=9  VN=1.9 VARIANTE=basico bash build.sh  # básico
-KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=20 VN=2.9 VARIANTE=demo bash build.sh    # demo
+KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=21 VN=2.9.1 bash build.sh                 # completo
+KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=10 VN=1.9.1 VARIANTE=basico bash build.sh  # básico
+KS=sua-chave.jks KP='sua-senha' AL=seu-alias VC=21 VN=2.9.1 VARIANTE=demo bash build.sh    # demo
 ```
 
 A saída fica em `android/build/`. A chave de assinatura **nunca** vai para o repositório (veja o `.gitignore`).
