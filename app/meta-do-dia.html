@@ -461,7 +461,7 @@ function load(){
   return norm(r);
 }
 let S=load(),casada=false,cur='hoje';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncRem()};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncRem();syncWg()};
 const vend=()=>S.rec==='vendas',loj=()=>S.perfil==='loj',com=()=>vend()||S.perfil==='loj'||S.perfil==='aut';
 const GSUB={forn:'Fornecedor',pecas:'Peças / produtos',estoque:'Estoque',outro:'Outros da loja'},LTP={forn:'Pagar fornecedor',ent:'Entrega de mercadoria',out:'Outro compromisso'};
 
@@ -1368,6 +1368,40 @@ function syncRem(){clearTimeout(remT);remT=setTimeout(()=>{const A=window.Androi
     if(vend())for(let k=0;k<14;k++){if(k===0&&S.closed===S.date)continue;[[20,'Não esqueça de tocar em ENCERRAR META DO DIA: é assim que o app divide as vendas entre as contas e as metas.'],[22,'Você ainda não encerrou a meta do dia. Abra o app e toque em ENCERRAR META DO DIA.']].forEach(([hh,tx])=>{const ts=at(addD(t,k),hh);if(ts>now)L.push({t:ts,title:'Meta do Dia',body:tx})})}}
   L.sort((a,b)=>a.t-b.t);try{A.schedule(JSON.stringify(L.slice(0,60)))}catch(e){}},1500)}
 
+/* ---------- widget da tela inicial (Android, versão completa) ---------- */
+let wgT,wgL='';
+function wgData(){
+  const t=today(),V=vend(),N=14,up=x=>String(x).toLocaleUpperCase(LOC()),B={v:1,rtl:LG==='ar'?1:0,app:'META DO DIA',open:up(T('Abra o app para atualizar')),start:up(T('Abra o app para começar')),days:[],cal:[],dw:[]};
+  if(BASIC||DEMO||!S.onb){B.off=1;return B}
+  const sh=v=>{const a=brl(v);return a.length<=9?a:v.toLocaleString(curC()[2],{style:'currency',currency:curC()[0],minimumFractionDigits:0,maximumFractionDigits:0})};
+  B.kind=V?'v':'s';B.btn=up(T(V?'Venda':'Gasto'));
+  B.l={a:up(T(V?'Lucro hoje':'Sobra')),b:up(T(V?'Semana':'Renda')),c:up(T('Conta a pagar')),none:T('Nenhuma'),cal:up(T('Calendário')),tip:up(T('Frase do dia')),p:up(T(V?'Lucro':'Seu mês')),ph:up(T('Hoje'))};
+  const tt=totals(),lk=d=>{if(d===S.date)return tt.lucro;const h=S.hist[d];return h?dstat(d,h.meta||0,h.e||[]).lucro:0};
+  const pend=allOcc(addD(t,-60),addD(t,60+N)).filter(o=>!S.pago[o.id]);
+  for(let k=0;k<N;k++){const d=addD(t,k),D={d};
+    if(V){const m=S.meta>0?S.meta:breakdown(d).tot,tot=k?gxD(d)-sum(S.gastos.filter(g=>g.d===d),g=>g.m)+(S.cob[d]||0):tt.total,ok=m>0&&tot>=m;
+      let w=0;for(let j=0,a=addD(d,-dow(d));j<=dow(d);j++)w+=lk(addD(a,j));
+      D.pct=m>0?Math.max(0,Math.round(tot/m*100)):0;D.ok=ok?1:0;D.lab=up(T(S.meta>0?(ok?'Meta batida!':'Faltam'):'Defina a meta de hoje'));D.big=ok?brl(tot):brl(Math.max(0,m-tot));D.sub=brl(tot)+' / '+brl(m);
+      D.a=sh(k?0:tt.lucro);D.b=sh(w);if(!k&&S.closed===S.date){D.cl=1;D.lab=up(T('Dia encerrado'));D.big=brl(tot);}
+    }else{const a=d.slice(0,8)+'01',b=eom(d),ri=sum(inc(a,b),x=>x.v)+gxM(a,b),ct=sum(allOcc(a,b),x=>x.v),gm=sum(S.gastos.filter(g=>g.d>=a&&g.d<=b&&!g.so),g=>g.v),so=ri-ct-gm;
+      D.pct=ri>0?Math.round((ct+gm)/ri*100):0;D.ok=0;D.lab=up(T('Pode gastar/dia'));D.big=brl(Math.max(0,so)/(diff(d,b)+1));D.sub=brl(ct+gm)+' / '+brl(ri);D.a=sh(so);D.b=sh(ri)}
+    const nx=pend.find(o=>o.d>=addD(d,-60));
+    if(nx){const n=diff(d,nx.d);D.n=nx.c.nome;D.nv=sh(nx.v);D.nw=n<0?tx('ATRASADA '+(-n)+'d'):n===0?tx('VENCE HOJE'):tx('em '+n+'d');D.nc=nx.c.cor;D.nl=n<0?2:n===0?1:0}
+    D.tip=tx(DICAS[(Math.floor(Date.parse(d+'T00:00:00Z')/864e5)*7)%DICAS.length]);B.days.push(D)}
+  for(let i=0;i<7;i++)B.dw.push(new Date(2023,0,1+i).toLocaleDateString(LOC(),{weekday:'narrow'}));
+  const m0=t.slice(0,8)+'01',ms=[m0];if(addD(t,N-1).slice(0,7)!==t.slice(0,7))ms.push(addM(m0,1));
+  ms.forEach(f=>{const l=eom(f),O=allOcc(f,l).filter(o=>o.c.ag!=='l'),I=inc(f,l);let c='',k='';
+    for(let d=f;d<=l;d=addD(d,1)){const x=flow(d,O,I);c+=!x.mov?'.':x.saldo>=0?'g':'b';k+=((x.C.some(o=>!S.pago[o.id])?1:0)|(x.C.length&&x.C.every(o=>S.pago[o.id])?2:0)|(x.R.length?4:0)|(V&&S.done[d]?8:0)).toString(16)}
+    B.cal.push({m:f.slice(0,7),t:up(MNL(+f.slice(5,7)))+' '+f.slice(0,4),o:dow(f),c,k})});
+  return B;
+}
+function wgNow(){clearTimeout(wgT);const A=window.AndroidApp;if(BASIC||DEMO||!A||!A.widget)return;try{const j=JSON.stringify(wgData());if(j!==wgL){A.widget(j);wgL=j}}catch(e){}}
+function syncWg(){clearTimeout(wgT);wgT=setTimeout(wgNow,300)}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)wgNow()});
+function wgGo(k){if(!S.onb)return;if(document.activeElement)document.activeElement.blur();
+  if(k==='venda'){const V=vend();tab(V?'hoje':'gastos');const e=V?(S.closed===S.date?$('#enc'):S.meta>0?$('#v'):$('#meta')):$('#gv');e.scrollIntoView({block:'center'});if(e.id!=='enc')e.focus();return}
+  if(k==='contas'||k==='agenda'||k==='hoje')tab(k)}
+
 /* ---------- mascote animado ---------- */
 let mSig='',cheer=0,pt=null,lt=0;
 function mFx(i,kind){const m=$('#hav');if(!m)return;m.style.animation='none';void m.offsetWidth;m.style.animation='a'+(i%16)+(kind==='select'?' 1s':' .6s')}
@@ -2158,6 +2192,23 @@ PATROCINADO|SPONSORED|PATROCINADO|赞助|スポンサー|스폰서|SPONSORIZZATO
 SAIBA MAIS|LEARN MORE|SABER MÁS|了解更多|詳しく見る|자세히 보기|SCOPRI DI PIÙ|اعرف المزيد
 
 VER PORTFÓLIO DA RICSTUDIOS|SEE RICSTUDIOS PORTFOLIO|VER PORTAFOLIO RICSTUDIOS|查看 RICSTUDIOS 作品集|RICSTUDIOS の作品を見る|RICSTUDIOS 포트폴리오 보기|PORTFOLIO RICSTUDIOS|أعمال RICSTUDIOS
+
+Abra o app para atualizar|Open the app to update|Abre la app para actualizar|打开应用以更新|アプリを開いて更新|앱을 열어 업데이트|Apri l'app per aggiornare|افتح التطبيق للتحديث
+Abra o app para começar|Open the app to start|Abre la app para empezar|打开应用开始使用|アプリを開いて開始|앱을 열어 시작|Apri l'app per iniziare|افتح التطبيق للبدء
+Lucro hoje|Profit today|Ganancia hoy|今日利润|今日の利益|오늘 이익|Utile oggi|ربح اليوم
+Conta a pagar|Bill to pay|Cuenta por pagar|待付账单|支払う請求|낼 청구서|Conto da pagare|فاتورة للدفع
+Renda|Income|Ingreso|收入|収入|수입|Reddito|الدخل
+Frase do dia|Tip of the day|Frase del día|每日一句|今日のひとこと|오늘의 한마디|Frase del giorno|نصيحة اليوم
+Faltam|To go|Faltan|还差|あと|남은 금액|Mancano|المتبقي
+Meta batida!|Goal reached!|¡Meta lograda!|目标达成！|目標達成！|목표 달성!|Meta raggiunta!|تحقق الهدف!
+Dia encerrado|Day closed|Día cerrado|今天已结束|本日終了|하루 마감|Giornata chiusa|انتهى اليوم
+Defina a meta de hoje|Set today's goal|Define la meta de hoy|设置今日目标|今日の目標を設定|오늘 목표 설정|Imposta la meta di oggi|حدد هدف اليوم
+Venda|Sale|Venta|销售|売上|판매|Vendita|بيع
+Gasto|Expense|Gasto|支出|支出|지출|Spesa|مصروف
+Semana|Week|Semana|本周|今週|이번 주|Settimana|الأسبوع
+Nenhuma|None|Ninguna|无|なし|없음|Nessuno|لا شيء
+Calendário|Calendar|Calendario|日历|カレンダー|달력|Calendario|التقويم
+Hoje|Today|Hoy|今天|今日|오늘|Oggi|اليوم
 `;
 TR2.split('\n').forEach(l=>{const f=l.split('|');if(f.length===8)LNG.forEach((g,i)=>{if(i)I18N[g][f[0]]=f[i]})});
 let LG='pt',trT=0;
@@ -2367,3 +2418,4 @@ boot();mSet();if(!S.onb){obInit('new',0);renderOnb();}else setTimeout(encPrev,18
 </script>
 </body>
 </html>
+

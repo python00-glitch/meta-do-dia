@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android" android:id="@android:id/background" android:layout_width="match_parent" android:layout_height="match_parent" android:clipToOutline="true" android:layoutDirection="ltr">
+    <ImageView android:id="@+id/wg_img" android:layout_width="match_parent" android:layout_height="match_parent" android:scaleType="fitXY" android:contentDescription="Meta do Dia" />
+    <FrameLayout android:id="@+id/wg_cal_box" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+        <ImageView android:id="@+id/wg_cal" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?android:attr/selectableItemBackground" android:contentDescription="Calendário" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/wg_next_box" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+        <ImageView android:id="@+id/wg_next" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?android:attr/selectableItemBackground" android:contentDescription="Próxima conta" />
+    </FrameLayout>
+    <FrameLayout android:id="@+id/wg_btn_box" android:layout_width="match_parent" android:layout_height="match_parent" android:visibility="gone">
+        <ImageView android:id="@+id/wg_btn" android:layout_width="match_parent" android:layout_height="match_parent" android:background="?android:attr/selectableItemBackground" android:contentDescription="Lançar venda" />
+    </FrameLayout>
+</FrameLayout>

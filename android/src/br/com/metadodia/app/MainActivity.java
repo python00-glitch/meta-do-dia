@@ -1,6 +1,8 @@
 package br.com.metadodia.app;
 
 import android.Manifest;
+import android.app.Activity;
+import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import org.json.JSONObject;
@@ -8,12 +10,12 @@ import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
-import android.app.Activity;
 import android.content.pm.PackageManager;
 import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowInsets;
+import android.view.inputmethod.InputMethodManager;
 import android.webkit.JavascriptInterface;
 import android.webkit.PermissionRequest;
 import android.webkit.WebChromeClient;
@@ -25,22 +27,13 @@ import android.widget.FrameLayout;
 public class MainActivity extends Activity {
     private WebView wv;
     private PermissionRequest pending;
+    private String go;
+    private boolean ready;
 
     public class Bridge {
         @JavascriptInterface
         public void schedule(String json) {
             Sched.save(MainActivity.this, json);
-        }
-
-        @JavascriptInterface
-        public void askNotif() {
-            runOnUiThread(new Runnable() {
-                public void run() {
-                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
-                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8);
-                    }
-                }
-            });
         }
 
         @JavascriptInterface
@@ -80,6 +73,22 @@ public class MainActivity extends Activity {
                 }
             }).start();
         }
+
+        @JavascriptInterface
+        public void widget(String json) {
+            MetaWidget.save(getApplicationContext(), json);
+        }
+
+        @JavascriptInterface
+        public void askNotif() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission("android.permission.POST_NOTIFICATIONS") != PackageManager.PERMISSION_GRANTED) {
+                        requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8);
+                    }
+                }
+            });
+        }
     }
 
     @Override
@@ -103,7 +112,14 @@ public class MainActivity extends Activity {
         s.setAllowFileAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         wv.addJavascriptInterface(new Bridge(), "AndroidApp");
-        wv.setWebViewClient(new WebViewClient());
+        if (state == null) take(getIntent());
+        wv.setWebViewClient(new WebViewClient() {
+            @Override
+            public void onPageFinished(WebView v, String url) {
+                ready = true;
+                open();
+            }
+        });
         wv.setWebChromeClient(new WebChromeClient() {
             @Override
             public void onPermissionRequest(final PermissionRequest request) {
@@ -123,6 +139,38 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onNewIntent(Intent in) {
+        super.onNewIntent(in);
+        take(in);
+        if (ready) open();
+    }
+
+    /** Toque no widget: só aceita os destinos conhecidos. */
+    private void take(Intent in) {
+        go = null;
+        if (in == null || (in.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return;
+        String k = in.getStringExtra("go");
+        if ("venda".equals(k) || "contas".equals(k) || "agenda".equals(k) || "hoje".equals(k)) go = k;
+    }
+
+    private void open() {
+        if (go == null) return;
+        final boolean kb = "venda".equals(go);
+        if (kb) wv.requestFocus();
+        wv.evaluateJavascript("window.wgGo&&wgGo('" + go + "')", null);
+        go = null;
+        if (kb) wv.postDelayed(new Runnable() {
+            public void run() {
+                wv.evaluateJavascript("document.activeElement&&document.activeElement.tagName==='INPUT'", new android.webkit.ValueCallback<String>() {
+                    public void onReceiveValue(String v) {
+                        if ("true".equals(v)) ((InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE)).showSoftInput(wv, 0);
+                    }
+                });
+            }
+        }, 400);
+    }
+
+    @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
         if (code == 7 && pending != null) {
             if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) {
@@ -137,7 +185,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
-        if (wv != null) wv.onPause();
+        if (wv != null) {
+            wv.evaluateJavascript("window.wgNow&&wgNow()", null);
+            wv.onPause();
+        }
     }
 
     @Override
