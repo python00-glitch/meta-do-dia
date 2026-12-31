@@ -461,7 +461,7 @@ function load(){
   return norm(r);
 }
 let S=load(),casada=false,cur='hoje';
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncRem();syncWg()};
+const save=()=>{try{ajusta()}catch(e){}try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}syncRem();syncWg()};
 const vend=()=>S.rec==='vendas',loj=()=>S.perfil==='loj',com=()=>vend()||S.perfil==='loj'||S.perfil==='aut';
 const GSUB={forn:'Fornecedor',pecas:'Peças / produtos',estoque:'Estoque',outro:'Outros da loja'},LTP={forn:'Pagar fornecedor',ent:'Entrega de mercadoria',out:'Outro compromisso'};
 
@@ -645,7 +645,7 @@ function allocUndo(alc){if(!alc)return;for(const id in alc)S.res[id]=Math.max(0,
 let GG={};
 function guardOf(c,nx){const g=breakdown(today()).G[c.id];return Math.min(g?g.m+g.a:0,nx?nx.v:0)}
 function resBar(c,nx){const g=GG[c.id]||{m:0,a:0},rs=Math.min(g.m+g.a,nx.v),pc=nx.v?rs/nx.v*100:0;
-  return '<div class="mini"><i style="width:'+pc+'%;background:var(--good)"></i></div><small>Guardado '+brl(rs)+' de '+brl(nx.v)+' para o próximo pagamento</small>'
+  return '<div class="mini"><i style="width:'+pc+'%;background:var(--good)"></i></div><small>Guardado '+brl(rs)+' de '+brl(nx.v)+' para o próximo pagamento</small>'+(g.m+g.a-nx.v>.004?'<small>'+T('Adiantado para as próximas parcelas')+': '+brl(g.m+g.a-nx.v)+'</small>':'')
    +(g.m>0||g.a>.004?'<small>'+(g.m>0?T('Separado por você: {0}',brl(g.m)):'')+(g.dp>.004?(g.m>0?' · ':'')+T('Das vendas encerradas: {0}',brl(g.dp)):'')+(g.a-g.dp>.004?(g.m>0||g.dp>.004?' · ':'')+T('Automático do saldo: {0}',brl(g.a-g.dp)):'')+'</small>':'')
    +'<div class="row" style="margin-top:8px"><input type="text" inputmode="decimal" data-rsv="'+c.id+'" placeholder="'+(S.res[c.id]>0?brl(S.res[c.id]):'R$')+'"><button class="go" data-rsg="'+c.id+'">SEPARAR</button>'+(S.res[c.id]>0?'<button data-rsz="'+c.id+'">AUTO</button>':'')+'</div>'
    +(!BASIC&&S.contas.length>1&&rs>0?'<div class="row" style="margin-top:8px"><select data-rt="'+c.id+'">'+S.contas.filter(x=>x.id!==c.id).map(x=>'<option value="'+x.id+'">'+esc(x.nome)+'</option>').join('')+'</select><input type="text" inputmode="numeric" data-rp="'+c.id+'" placeholder="%" style="max-width:70px"><button data-rtg="'+c.id+'">PASSAR %</button></div>':'')}
@@ -682,8 +682,11 @@ function breakdown(d){
     const c=c1+cd+c2,g=G[id]||(G[id]={m:0,a:0,dp:0,v:0});g.m+=c1;g.a+=cd+c2;g.dp+=cd;g.v+=o.v;if(!inr)return;
     const div=Math.max(1,diff(d0,o.d)+1);need+=o.v;cov+=c;const net=Math.max(0,o.v-c),v=net/div;tot+=v;
     rows.push({id,n:o.c.nome,due:o.d,cap:net,txt:(c>0?'('+brl(o.v)+' − '+brl(c)+' '+T('já guardado')+')':brl(o.v))+' ÷ '+div+' '+T(div===1?'dia restante':'dias restantes')+' · vence '+fs(o.d),v})});
+  let adv=0;if(pool>.004||Object.values(ER).some(v=>v>.004)||Object.values(ED).some(v=>v>.004)){const us={};act.forEach(({o})=>us[o.id]=1);const ex=[];
+    S.contas.forEach(c=>{if(G[c.id])occ(c,d,c.rep==='fixo'?addD(d,400):'9999-12-31').forEach(o=>{if(!S.pago[o.id]&&!us[o.id])ex.push(o)})});
+    ex.sort((x,y)=>x.d<y.d?-1:x.d>y.d?1:0).forEach(o=>{const id=o.c.id,c1=Math.min(ER[id]||0,o.v),cd=Math.min(ED[id]||0,o.v-c1),c2=Math.min(pool,o.v-c1-cd),c=c1+cd+c2;if(!(c>0))return;ER[id]=(ER[id]||0)-c1;ED[id]=(ED[id]||0)-cd;pool-=c2;const g=G[id];g.m+=c1;g.a+=cd+c2;g.dp+=cd;adv+=c})}
   S.metas.forEach(m=>{if(m.g>=m.alvo||!m.fim||m.fim<d||(N>0&&m.fim>lim))return;const div=Math.max(1,diff(d0,m.fim)+1),f=m.alvo-m.g,v=f/div;tot+=v;rows.push({mid:m.id,n:'Meta: '+m.nome,due:m.fim,cap:f,txt:brl(f)+' (falta) ÷ '+div+' '+T(div===1?'dia restante':'dias restantes')+' · prazo '+fs(m.fim),v})});
-  return{tot:Math.ceil(tot-1e-6),rows,bank:B,need,cov,G,sumE,over:sR>B+.005};
+  return{tot:Math.ceil(tot-1e-6),adv,free:Math.max(0,pool)+sum(Object.values(ER),v=>v)+sum(Object.values(ED),v=>v),rows,bank:B,need,cov,G,sumE,over:sR>B+.005};
 }
 function recMeta(){
   if(!S.contas.length&&!S.metas.length&&!S.mh.length)return;
@@ -792,21 +795,22 @@ $('#add').onclick=()=>{
 };
 $('#zerar').onclick=()=>ask('Zerar as vendas de hoje?',()=>{S.entries.forEach(en=>{const bk=S.bancos.find(x=>String(x.id)===String(en.b));if(bk)bk.saldo-=en.v;allocUndo(en.alc)});S.entries=[];save();show();});
 function encDiv(d){if(!vend()||(S.encd[d]&&!S.encd[d].skip))return null;
-  const h=d===S.date?{meta:S.meta,e:S.entries}:S.hist[d],s=h?dstat(d,h.meta||0,h.e||[]):null,L=s?Math.max(0,s.eff-sum(S.gastos.filter(g=>g.d===d&&g.so&&g.b),g=>g.v)):0,bd=breakdown(d);
-  const rows=bd.rows.filter(r=>r.v>0&&r.cap>0),A=rows.map(()=>0),tv=sum(rows,r=>r.v);let rem=L;
-  rows.map((r,i)=>i).sort((x,y)=>rows[x].due<rows[y].due?-1:rows[x].due>rows[y].due?1:(rows[x].mid?1:0)-(rows[y].mid?1:0)||rows[x].cap-rows[y].cap).forEach(i=>{const a=Math.floor(Math.min(rows[i].cap,rem)*100+1e-6)/100;A[i]=a;rem-=a});
+  const h=d===S.date?{meta:S.meta,e:S.entries}:S.hist[d],s=h?dstat(d,h.meta||0,h.e||[]):null,L0=s?Math.max(0,s.eff-sum(S.gastos.filter(g=>g.d===d&&g.so&&g.b),g=>g.v)):0,pn=h?Math.max(0,pendDia(d,h.e||[])):0,L=Math.min(L0,pn),bd=breakdown(d);
+  const rows=bd.rows.filter(r=>r.v>0&&r.cap>0),A=rows.map(()=>0),tv=sum(rows,r=>r.v),hit=L>=tv-.01&&(!(h&&h.meta>0)||s.eff>=h.meta-.004);let rem=L;const fl=v=>Math.floor(v*100+1e-6)/100;
+  if(hit)rows.forEach((r,i)=>{const a=fl(Math.min(r.v,r.cap,rem));A[i]=a;rem-=a});
+  rows.map((r,i)=>i).sort((x,y)=>rows[x].due<rows[y].due?-1:rows[x].due>rows[y].due?1:(rows[x].mid?1:0)-(rows[y].mid?1:0)||rows[x].cap-rows[y].cap).forEach(i=>{const a=fl(Math.min(rows[i].cap-A[i],rem));if(a>0){A[i]+=a;rem-=a}});
   const oc={},om={};rows.forEach((r,i)=>{const v=Math.round(A[i]*100)/100;if(!(v>0))return;
     if(r.mid){const m=S.metas.find(x=>x.id===r.mid);if(!m)return;m.g+=v;m.ga=(m.ga||0)+v;(m.log=m.log||[]).push({d,v,auto:1});om[m.id]=(om[m.id]||0)+v}
     else{S.dep[r.id]=(S.dep[r.id]||0)+v;oc[r.id]=(oc[r.id]||0)+v}});
-  S.encd[d]={L,c:oc,m:om,sob:Math.max(0,Math.round(rem*100)/100)};return S.encd[d]}
+  S.encd[d]={L,hit:hit?1:0,sb:L0-L>.004?r2(L0-L):0,c:oc,m:om,sob:Math.max(0,Math.round(rem*100)/100)};return S.encd[d]}
 /* ---------- organizar o dinheiro já guardado: completa primeiro o que vence antes ---------- */
 const r2=v=>Math.round(v*100)/100;
 function orgGuard(){const bd=breakdown(today()),o={};S.contas.forEach(c=>{const g=bd.G[c.id];o[c.id]=r2(g?g.m+g.a:0)});S.metas.forEach(m=>{o['m:'+m.id]=r2(m.ga||0)});return o}
 const orgSig=()=>JSON.stringify({res:S.res,dep:S.dep,metas:S.metas,en:S.encd[today()]||null});
-function orgPut(k){const o=JSON.parse(k);S.res=o.res;S.dep=o.dep;S.metas=o.metas;if(o.en)S.encd[today()]=o.en}
+function orgPut(k){S.al=null;const o=JSON.parse(k);S.res=o.res;S.dep=o.dep;S.metas=o.metas;if(o.en)S.encd[today()]=o.en}
 function orgRun(man){
   const t=today(),bk=orgSig(),a=orgGuard(),N=S.hz|0,lim=N>0?addD(t,N-1):'9999-12-31';
-  let lm=sum(Object.values(S.dep||{}),v=>Math.max(0,v||0));S.dep={};if(man)S.res={};
+  let lm=sum(Object.values(S.dep||{}),v=>Math.max(0,v||0));S.dep={};S.al=null;if(man)S.res={};
   const open=S.metas.filter(m=>m.g<m.alvo&&m.fim&&m.fim>=t);
   open.forEach(m=>{const v=Math.min(m.ga||0,m.g,sum((m.log||[]).filter(l=>l.auto),l=>l.v));if(!(v>0))return;lm+=v;m.g=r2(m.g-v);m.ga=r2(m.ga-v);m.log=m.log.filter(l=>!l.auto)});
   const Q=[],RS={};let sR=0;S.contas.forEach(c=>{const v=Math.max(0,S.res[c.id]||0);RS[c.id]=v;sR+=v;
@@ -817,7 +821,7 @@ function orgRun(man){
   Q.sort((x,y)=>x.due<y.due?-1:x.due>y.due?1:(x.m?1:0)-(y.m?1:0)).forEach(q=>{
     if(!q.m){const c=Math.min(RS[q.id],q.v);RS[q.id]-=c;left-=Math.min(left,q.v-c);return}
     const v=Math.floor(Math.min(q.v,left,lm)*100+1e-6)/100;if(!(v>0))return;left-=v;lm-=v;q.m.g=r2(q.m.g+v);q.m.ga=r2((q.m.ga||0)+v);(q.m.log=q.m.log||[]).push({d:t,v,auto:1})});
-  if(S.encd[t]&&!S.encd[t].skip){S.encd[t].c={};S.encd[t].m={}}
+  if(S.encd[t]&&!S.encd[t].skip){S.encd[t].c={};S.encd[t].m={};delete S.encd[t].bk}
   const b=orgGuard(),nm={};S.contas.forEach(c=>{const x=nextOcc(c);nm[c.id]=[c.nome,x?x.d:'9999']});S.metas.forEach(m=>{nm['m:'+m.id]=[m.nome,m.fim||'9999']});
   const ch=Object.keys(b).filter(k=>Math.abs(b[k]-(a[k]||0))>.005).sort((x,y)=>nm[x][1]<nm[y][1]?-1:1);
   if(!ch.length){orgPut(bk);return null}
@@ -831,16 +835,29 @@ document.addEventListener('click',e=>{if(e.target.closest('#orgu')){if(S.orgb){o
   if(!e.target.closest('#orgb'))return;
   ask(T(orgHas()?'Organizar agora? O dinheiro guardado completa primeiro as contas que vencem antes, inclusive os valores que você separou à mão.':'Organizar agora? O dinheiro guardado completa primeiro as contas que vencem antes.'),()=>{const L=orgRun(1);save();show();
     setTimeout(()=>ask(L?orgMsg(L,'Dinheiro organizado. Agora ele completa primeiro as contas que vencem antes:'):T('O dinheiro já está em ordem.')),60)})});
-function encUndo(d){const r=S.encd[d];if(!r||!r.m)return;Object.keys(r.c||{}).forEach(id=>{S.dep[id]=Math.max(0,(S.dep[id]||0)-r.c[id]);if(!S.dep[id])delete S.dep[id]});
+/* Quando o saldo diminui (gasto, ajuste de banco), o dinheiro sai primeiro da conta ou meta que vence por último. */
+const divSig=()=>JSON.stringify([S.dep,S.res,S.metas]);
+function ajTira(x,min){let got=0;const F=[];
+  S.contas.forEach(c=>{if((S.dep[c.id]||0)>0){const o=nextOcc(c);F.push({due:o?o.d:'9999',c:c.id})}});S.metas.forEach(m=>{if((m.ga||0)>0)F.push({due:m.fim||'9999',m})});
+  F.sort((a,b)=>a.due>b.due?-1:a.due<b.due?1:(b.m?1:0)-(a.m?1:0)).forEach(f=>{if(x<=.004||(min&&f.due<=min))return;const v=Math.min(x,f.m?f.m.ga:S.dep[f.c]);x-=v;got+=v;
+    if(f.m){const m=f.m;m.ga=r2(m.ga-v);m.g=Math.max(0,r2(m.g-v));let q=v;(m.log||[]).slice().reverse().forEach(l=>{if(!l.auto||q<=.004)return;const t=Math.min(l.v,q);l.v=r2(l.v-t);q-=t});m.log=(m.log||[]).filter(l=>!l.auto||l.v>.004)}
+    else{S.dep[f.c]=r2(S.dep[f.c]-v);if(!(S.dep[f.c]>0))delete S.dep[f.c]}});return got}
+function ajFoto(){const G=breakdown(today()).G,o={};S.contas.forEach(c=>{const n=nextOcc(c),g=G[c.id];if(n)o[c.id]={o:n.id,d:n.d,v:Math.min(n.v,g?g.m+g.a:0)}});return o}
+function ajusta(){if(!S.onb||!S.contas.length)return;
+  const cl=sum(S.contas,c=>Math.max(0,S.res[c.id]||0)+Math.max(0,S.dep[c.id]||0))+sum(S.metas,m=>m.ga||0),ov=cl-Math.max(0,divBal());if(ov>.004)ajTira(ov,'');
+  let n=ajFoto();const a=S.al;if(a){const pl={};for(let k=0;k<40;k++){const id=Object.keys(n).filter(i=>!pl[i]&&a[i]&&a[i].o===n[i].o&&a[i].v-n[i].v>.01).sort((x,y)=>n[x].d<n[y].d?-1:1)[0];if(!id)break;
+    if(!(ajTira(a[id].v-n[id].v,n[id].d)>.004))pl[id]=1;n=ajFoto()}}
+  S.al=n;const e=S.encd[S.date];if(e&&e.bk&&!e.sg)e.sg=divSig()}
+function encUndo(d){const r=S.encd[d];if(!r||!r.m)return;S.al=null;if(r.bk&&r.sg===divSig()){const o=JSON.parse(r.bk);S.dep=o[0];S.res=o[1];S.metas=o[2];delete S.encd[d];return}Object.keys(r.c||{}).forEach(id=>{S.dep[id]=Math.max(0,(S.dep[id]||0)-r.c[id]);if(!S.dep[id])delete S.dep[id]});
   Object.keys(r.m).forEach(id=>{const m=S.metas.find(x=>x.id===id);if(!m)return;m.g=Math.max(0,m.g-r.m[id]);m.ga=Math.max(0,(m.ga||0)-r.m[id]);m.log=(m.log||[]).filter(l=>!(l.auto&&l.d===d))});delete S.encd[d]}
 function encMsg(r){if(!r)return;const it=Object.keys(r.c||{}).map(id=>{const c=S.contas.find(x=>x.id===id);return c?esc(c.nome)+' '+brl(r.c[id]):''}).concat(Object.keys(r.m||{}).map(id=>{const m=S.metas.find(x=>x.id===id);return m?esc(m.nome)+' '+brl(r.m[id]):''})).filter(Boolean);
-  toast(T('Dia encerrado!')+' '+(it.length?T('Depositado: {0}.',it.join(', ')):T('Não houve vendas para dividir.'))+(r.sob>0?' '+T('{0} já cobre tudo o que falta e ficou no saldo.',brl(r.sob)):''))}
+  toast(T('Dia encerrado!')+' '+(it.length?T('Depositado: {0}.',it.join(', ')):T('Não houve vendas para dividir.'))+(r.sob>0?' '+T(breakdown(today()).free>.01?'{0} já cobre tudo o que falta e ficou no saldo.':'{0} adiantou as próximas parcelas.',brl(r.sob)):'')+(r.sb>0?' '+T('{0} de vendas sem banco não entrou na divisão. Escolha um banco ao vender.',brl(r.sb)):''))}
 function encPrev(){if(!vend()||!S.onb)return;const t=today(),ds=Object.keys(S.hist).filter(d=>d<t&&d>=addD(t,-7)&&((S.hist[d]||{}).e||[]).length&&!S.encd[d]).sort(),d=ds.pop();if(!d)return;
   const sk=()=>ds.forEach(x=>{S.encd[x]={skip:1}});
   ask(T('Você não encerrou a meta do dia {0}. Encerrar agora para dividir as vendas entre as contas e as metas?',fd(d)),()=>{const r=encDiv(d);sk();save();show();encMsg(r)},()=>{S.encd[d]={skip:1};sk();save()})}
 $('#enc').onclick=()=>{
   if(S.closed===S.date){S.closed='';encUndo(S.date);delete S.cob[S.date];delete S.cobq[S.date];save();show();return}
-  ask('Encerrar a meta de hoje? Não dá para registrar mais vendas até você retomar. As vendas de hoje entram na divisão das contas e das metas.',()=>{const r=encDiv(S.date);S.closed=S.date;delete S.cobq[S.date];save();show();encMsg(r);setTimeout(()=>coverAsk(S.date),r?2800:0)});
+  ask('Encerrar a meta de hoje? Não dá para registrar mais vendas até você retomar. As vendas de hoje entram na divisão das contas e das metas.',()=>{const bk=divSig(),r=encDiv(S.date);if(r){r.bk=bk;r.sg=''}S.closed=S.date;delete S.cobq[S.date];save();show();encMsg(r);setTimeout(()=>coverAsk(S.date),r?2800:0)});
 };
 function coverAsk(d){return;
   const h=d===S.date?{meta:S.meta,e:S.entries}:S.hist[d];if(!h||!(h.meta>0)||S.cobq[d])return;
@@ -931,9 +948,9 @@ $('#cadd').onclick=()=>{
 };
 function editConta(c,o){const ch=c.total!==o.total||c.fim!==o.fim||c.rep!==o.rep||c.n!==o.n||c.step!==o.step||String(c.wk)!==String(o.wk)||c.dia!==o.dia;Object.assign(c,o);if(ch)c.base=today()}
 function csaldoHtml(){const t=today(),bd=breakdown(t),mes=allOcc(t,eom(t)).filter(o=>!S.pago[o.id]),tm=sum(mes,o=>o.v);
-  return '<label>Saldo que você já tem para as contas</label><div class="stats" style="margin-top:0">'+st('Saldo total (bancos + dinheiro vivo)',brl(bd.bank))+st('Separado por você',brl(bd.sumE))+st('Contas que faltam no mês',brl(tm))+st('Falta juntar no mês',brl(Math.max(0,tm-bd.bank)))+st('Já guardado nas contas',brl(sum(Object.values(bd.G),g=>g.m+g.a)))+st('Meta diária',brl(bd.tot))+(pendHoje()>.004?st('Vendas não encerradas (entram ao encerrar o dia)',brl(pendHoje())):pendHoje()<-.004?st('Gastos de hoje (saem ao encerrar o dia)',brl(-pendHoje())):'')+(S.metas.some(m=>m.ga>0)?st('Reservado para metas',brl(sum(S.metas,m=>m.ga||0))):'')+'</div>'
+  return '<label>Saldo que você já tem para as contas</label><div class="stats" style="margin-top:0">'+st('Saldo total (bancos + dinheiro vivo)',brl(bd.bank))+st('Separado por você',brl(bd.sumE))+st('Contas que faltam no mês',brl(tm))+st('Falta juntar no mês',brl(Math.max(0,tm-bd.bank)))+st('Já guardado nas contas',brl(sum(Object.values(bd.G),g=>g.m+g.a)))+(bd.adv>.004?st('Adiantado para as próximas parcelas',brl(bd.adv)):'')+(bd.free>.004?st('Sobrando no saldo',brl(bd.free)):'')+st('Meta diária',brl(bd.tot))+(pendHoje()>.004?st('Vendas não encerradas (entram ao encerrar o dia)',brl(pendHoje())):pendHoje()<-.004?st('Gastos de hoje (saem ao encerrar o dia)',brl(-pendHoje())):'')+(S.metas.some(m=>m.ga>0)?st('Reservado para metas',brl(sum(S.metas,m=>m.ga||0))):'')+'</div>'
    +(bd.over?'<p class="warn" style="font-size:8px;line-height:1.8">'+T('Você separou mais do que tem de saldo. Ajuste os valores separados ou o saldo dos bancos.')+'</p>':'')
-   +'<small style="display:block;color:var(--mute);font-size:8px;margin-top:8px;line-height:1.8">'+T('O app divide o saldo total entre as contas, começando pelas que vencem antes. Para deixar um valor fixo numa conta, toque em SEPARAR no cartão dela. Para mudar o saldo, ajuste os bancos (inclusive Dinheiro vivo) na aba GASTOS.')+'</small>'+orgBtn()}
+   +'<small style="display:block;color:var(--mute);font-size:8px;margin-top:8px;line-height:1.8">'+T('O app divide todo o saldo dos bancos entre as contas. Se você bate a meta, cada conta recebe a parte do dia e o lucro completa as que vencem antes. Se vende menos, o dinheiro vai só para as mais próximas. Gastos saem primeiro das contas mais distantes. Para fixar um valor numa conta, toque em SEPARAR.')+'</small>'+orgBtn()}
 function renderContas(){
   $('#csaldo').innerHTML=csaldoHtml()+(BASIC?'<p class="sub p">'+T('Versão básica: {0} de {1} contas e {2} de {3} meta.',S.contas.length,LIM.contas,S.metas.length,LIM.metas)+'</p>':'');renderCForm();renderMT();$('#cban').hidden=S.tut!==0;renderMetas();
   const t=today();
@@ -2254,6 +2271,11 @@ Organizar agora? O dinheiro guardado completa primeiro as contas que vencem ante
 Organizar agora? O dinheiro guardado completa primeiro as contas que vencem antes, inclusive os valores que você separou à mão.|Organize now? Saved money covers the bills due first, including amounts you set aside by hand.|¿Organizar ahora? El dinero guardado completa primero las cuentas que vencen antes, incluso los valores que separaste a mano.|现在整理吗？已存的钱会先填满最早到期的账单，包括你手动预留的金额。|今すぐ整理しますか？手動で取り分けた金額も含め、期限が近い請求から満たします。|지금 정리할까요? 직접 따로 둔 금액을 포함해 마감이 빠른 청구서부터 채웁니다.|Organizzare ora? Il denaro copre prima i conti che scadono prima, compresi gli importi messi da parte a mano.|هل تريد التنظيم الآن؟ المال المدخر يغطي أولاً الفواتير الأقرب استحقاقًا، بما في ذلك المبالغ التي خصصتها يدويًا.
 Vendas não encerradas (entram ao encerrar o dia)|Sales not closed yet (added when you close the day)|Ventas sin cerrar (entran al cerrar el día)|未结束的销售（结束当天时计入）|未締めの売上（1日を締めると反映）|마감 전 판매(하루 마감 시 반영)|Vendite non chiuse (entrano alla chiusura del giorno)|مبيعات غير مغلقة (تُحتسب عند إغلاق اليوم)
 Gastos de hoje (saem ao encerrar o dia)|Today's expenses (deducted when you close the day)|Gastos de hoy (salen al cerrar el día)|今日支出（结束当天时扣除）|今日の支出（1日を締めると反映）|오늘 지출(하루 마감 시 반영)|Spese di oggi (escono alla chiusura del giorno)|مصروفات اليوم (تُخصم عند إغلاق اليوم)
+Adiantado para as próximas parcelas|Paid ahead for the next installments|Adelantado para las próximas cuotas|已预留给后续分期|次回以降の支払い分|다음 할부금에 미리 배정|Anticipato per le prossime rate|مقدَّم للأقساط القادمة
+Sobrando no saldo|Left over in the balance|Sobrante en el saldo|余额剩余|残高の余り|잔액에 남은 금액|Avanzo nel saldo|الفائض في الرصيد
+{0} adiantou as próximas parcelas.|{0} went to the next installments.|{0} adelantó las próximas cuotas.|{0} 已用于后续分期。|{0} を次回以降の支払いに回しました。|{0}은(는) 다음 할부금에 배정되었습니다.|{0} ha anticipato le prossime rate.|{0} ذهبت إلى الأقساط القادمة.
+{0} de vendas sem banco não entrou na divisão. Escolha um banco ao vender.|{0} in sales without a bank was not divided. Choose a bank when you sell.|{0} de ventas sin banco no entró en la división. Elige un banco al vender.|{0} 未选择银行的销售未参与分配。销售时请选择银行。|銀行を選んでいない売上 {0} は配分されませんでした。販売時に銀行を選んでください。|은행을 선택하지 않은 판매 {0}은(는) 분배되지 않았습니다. 판매할 때 은행을 선택하세요.|{0} di vendite senza banca non è entrato nella divisione. Scegli una banca quando vendi.|{0} من المبيعات بدون بنك لم تدخل في التقسيم. اختر بنكًا عند البيع.
+O app divide todo o saldo dos bancos entre as contas. Se você bate a meta, cada conta recebe a parte do dia e o lucro completa as que vencem antes. Se vende menos, o dinheiro vai só para as mais próximas. Gastos saem primeiro das contas mais distantes. Para fixar um valor numa conta, toque em SEPARAR.|The app divides your whole bank balance among the bills. If you hit the goal, each bill gets its share of the day and the profit fills the ones due first. If you sell less, the money goes only to the nearest bills. Expenses come out of the farthest bills first. To fix an amount on a bill, tap SEPARAR.|La app divide todo el saldo de los bancos entre las cuentas. Si alcanzas la meta, cada cuenta recibe la parte del día y la ganancia completa las que vencen antes. Si vendes menos, el dinero va solo a las más cercanas. Los gastos salen primero de las cuentas más lejanas. Para fijar un valor en una cuenta, toca SEPARAR.|应用会把全部银行余额分配给各账单。达成目标时，每个账单获得当天的份额，利润优先填满最早到期的账单。若销售不足，钱只分给最近的账单。支出先从最远的账单扣除。要为某账单固定金额，请点击 SEPARAR。|銀行残高の全額を請求に配分します。目標を達成すると各請求がその日の分を受け取り、利益は期限が近い請求から満たします。売上が少ない日は近い請求だけに回ります。支出は期限が遠い請求から差し引きます。金額を固定するには SEPARAR をタップしてください。|앱이 은행 잔액 전체를 청구서에 나눕니다. 목표를 달성하면 각 청구서가 하루 몫을 받고 이익은 마감이 빠른 청구서부터 채웁니다. 덜 팔면 가까운 청구서에만 배정됩니다. 지출은 가장 먼 청구서부터 차감됩니다. 금액을 고정하려면 SEPARAR를 누르세요.|L'app divide tutto il saldo delle banche tra i conti. Se raggiungi l'obiettivo, ogni conto riceve la quota del giorno e il profitto completa quelli che scadono prima. Se vendi meno, il denaro va solo ai più vicini. Le spese escono prima dai conti più lontani. Per fissare un importo, tocca SEPARAR.|يقسم التطبيق رصيد البنوك كله على الفواتير. إذا حققت الهدف، تحصل كل فاتورة على حصة اليوم ويكمل الربح الفواتير الأقرب استحقاقًا. إذا بعت أقل، يذهب المال إلى الأقرب فقط. تُخصم المصروفات أولاً من الفواتير الأبعد. لتثبيت مبلغ على فاتورة، اضغط SEPARAR.
 `;
 TR2.split('\n').forEach(l=>{const f=l.split('|');if(f.length===8)LNG.forEach((g,i)=>{if(i)I18N[g][f[0]]=f[i]})});
 let LG='pt',trT=0;
